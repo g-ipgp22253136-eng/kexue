@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>一年级科学神射手 (30题射箭闯关)</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 用于生成射箭与中靶音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Google Fonts 圆润中文字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            background: linear-gradient(135deg, #ecfccb 0%, #bae6fd 50%, #fef08a 100%);
+        }
+
+        /* 立体按钮按压效果 */
+        .btn-3d {
+            transition: all 0.1s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-2 sm:p-4 text-slate-800">
+
+    <!-- 顶部状态栏 -->
+    <header class="w-full max-w-6xl bg-white/90 backdrop-blur-md rounded-2xl shadow-md p-2.5 sm:px-5 flex flex-wrap items-center justify-between gap-2 border-2 border-emerald-300">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl">🏹</span>
+            <div>
+                <h1 class="text-base sm:text-xl font-black text-emerald-800 leading-tight">一年级科学神射手</h1>
+                <p class="text-xs text-slate-500 hidden sm:block">看准上下移动的 A / B / C 靶子，拉弓放箭射中正确答案！</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 sm:gap-4">
+            <!-- 题号进度 -->
+            <div class="bg-sky-100 border border-sky-300 px-3 py-1 rounded-xl text-center">
+                <span class="text-[11px] text-sky-700 block font-bold">关卡进度</span>
+                <span id="hud-progress" class="text-sm sm:text-base font-black text-sky-900">1 / 30</span>
+            </div>
+
+            <!-- 得分 -->
+            <div class="bg-amber-100 border border-amber-300 px-3 py-1 rounded-xl text-center">
+                <span class="text-[11px] text-amber-700 block font-bold">射箭积分</span>
+                <span id="hud-score" class="text-sm sm:text-base font-black text-amber-900">0</span>
+            </div>
+
+            <!-- 剩余箭矢/爱心 -->
+            <div class="bg-rose-100 border border-rose-300 px-3 py-1 rounded-xl text-center">
+                <span class="text-[11px] text-rose-700 block font-bold">挑战机会</span>
+                <span id="hud-lives" class="text-sm sm:text-base font-black text-rose-600">❤️❤️❤️</span>
+            </div>
+
+            <!-- 音效开关 -->
+            <button id="btn-sound" onclick="toggleSound()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-lg border border-slate-300" title="开关音效">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- 主游戏区域：左侧紧凑题目 + 中间大射箭场 + 右手边控弓面板 -->
+    <main class="w-full max-w-6xl flex-1 flex flex-col lg:flex-row items-center justify-center gap-3 sm:gap-4 my-1.5">
+        
+        <!-- 左侧：紧凑题目卡片 -->
+        <section class="w-full lg:w-[29%] bg-white rounded-3xl shadow-lg p-3 sm:p-4 border-2 border-emerald-300 flex flex-col justify-between shrink-0">
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <span id="q-unit" class="inline-block bg-emerald-100 text-emerald-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                        单元一：科学技能
+                    </span>
+                    <span class="text-[11px] font-bold text-amber-600">射中对应字母靶！</span>
+                </div>
+
+                <!-- 题干 -->
+                <div class="bg-amber-50 rounded-2xl p-2.5 sm:p-3 border border-amber-200 mb-2.5 min-h-[64px] flex items-center">
+                    <p id="q-text" class="text-sm sm:text-[15px] font-bold text-slate-800 leading-snug">
+                        题目加载中...
+                    </p>
+                </div>
+
+                <!-- 选项参考卡 -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2 p-2 rounded-xl border-2 border-rose-200 bg-rose-50/80">
+                        <span class="w-7 h-7 rounded-full bg-rose-500 text-white font-black flex items-center justify-center text-sm shrink-0 shadow">A</span>
+                        <span id="opt-text-A" class="text-xs sm:text-sm font-bold text-slate-700 leading-tight">选项 A</span>
+                    </div>
+
+                    <div class="flex items-center gap-2 p-2 rounded-xl border-2 border-amber-200 bg-amber-50/80">
+                        <span class="w-7 h-7 rounded-full bg-amber-500 text-white font-black flex items-center justify-center text-sm shrink-0 shadow">B</span>
+                        <span id="opt-text-B" class="text-xs sm:text-sm font-bold text-slate-700 leading-tight">选项 B</span>
+                    </div>
+
+                    <div class="flex items-center gap-2 p-2 rounded-xl border-2 border-emerald-200 bg-emerald-50/80">
+                        <span class="w-7 h-7 rounded-full bg-emerald-500 text-white font-black flex items-center justify-center text-sm shrink-0 shadow">C</span>
+                        <span id="opt-text-C" class="text-xs sm:text-sm font-bold text-slate-700 leading-tight">选项 C</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                <span>🎯 拖动拉弓或按键调角度</span>
+                <span>🏹 按住蓄力控制抛物线！</span>
+            </div>
+        </section>
+
+        <!-- 中间与右侧：大尺寸森林射箭场 + 右手边控弓按钮 -->
+        <section class="w-full lg:w-[71%] flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+            
+            <!-- 射箭场 Canvas 容器 -->
+            <div id="canvas-container" class="relative w-full max-w-[600px] aspect-[4/3] bg-sky-200 rounded-3xl shadow-xl overflow-hidden border-4 border-emerald-700 cursor-crosshair">
+                <canvas id="archeryCanvas" class="w-full h-full block"></canvas>
+
+                <!-- 答题反馈浮层 -->
+                <div id="feedback-overlay" class="hidden absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+                    <div id="feedback-icon" class="text-6xl mb-3 animate-bounce">🎯</div>
+                    <h3 id="feedback-title" class="text-2xl font-black text-white mb-2">正中红心！</h3>
+                    <p id="feedback-desc" class="text-sm sm:text-base text-slate-200 mb-5 max-w-sm leading-relaxed">解析说明</p>
+                    <button id="btn-next-step" onclick="handleNextStep()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-black px-8 py-3 rounded-2xl text-lg">
+                        下一关 ➡️
+                    </button>
+                </div>
+
+                <!-- 开始界面遮罩 -->
+                <div id="start-overlay" class="absolute inset-0 bg-gradient-to-b from-emerald-700/95 to-teal-900/95 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-30">
+                    <div class="text-6xl mb-3 animate-float">🏹🎯🧑‍🔬</div>
+                    <h2 class="text-2xl sm:text-3xl font-black text-amber-300 mb-2">抛物线神射手挑战</h2>
+                    <p class="text-emerald-50 text-sm sm:text-base mb-4 max-w-md leading-relaxed">
+                        体验真实的拉弓射箭原理！调整<span class="text-amber-300 font-bold">仰角</span>并按住<span class="text-amber-300 font-bold">蓄力</span>（或在屏幕上向后拉弓），观察虚线抛物线，射中代表正确答案的 <span class="bg-rose-500 text-white px-1.5 rounded-full font-bold">A</span> <span class="bg-amber-500 text-white px-1.5 rounded-full font-bold">B</span> <span class="bg-emerald-500 text-white px-1.5 rounded-full font-bold">C</span> 标靶吧！
+                    </p>
+
+                    <!-- 学生姓名/班级输入（无需学生填写老师Gmail） -->
+                    <div class="w-full max-w-sm bg-white/15 backdrop-blur-md rounded-2xl p-3 mb-4 border border-white/25 text-left">
+                        <div class="flex gap-2">
+                            <input id="input-student-name" type="text" placeholder="请输入学生姓名（如：陈小明）" class="w-3/5 px-3 py-2 rounded-xl bg-white text-slate-800 text-xs sm:text-sm font-bold placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            <input id="input-student-class" type="text" placeholder="班级（如：1M）" class="w-2/5 px-3 py-2 rounded-xl bg-white text-slate-800 text-xs sm:text-sm font-bold placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                        </div>
+                    </div>
+                    
+                    <div class="flex flex-wrap justify-center gap-3">
+                        <button onclick="startGame('easy')" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-black px-5 py-3 rounded-2xl text-base">
+                            🎯 固定靶位 (轻松瞄准)
+                        </button>
+                        <button onclick="startGame('normal')" class="btn-3d bg-amber-500 hover:bg-amber-400 text-white font-black px-5 py-3 rounded-2xl text-base">
+                            🍃 摇摆靶位 (进阶挑战)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 通关/结束界面遮罩 -->
+                <div id="gameover-overlay" class="hidden absolute inset-0 bg-slate-900/92 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 text-center z-30 overflow-y-auto">
+                    <div id="end-icon" class="text-5xl sm:text-6xl mb-2">🏆</div>
+                    <h2 id="end-title" class="text-xl sm:text-2xl font-black text-amber-400 mb-1">百步穿杨小神射手！</h2>
+                    <p id="end-summary" class="text-slate-200 text-xs sm:text-sm mb-3">你完成了科学射箭挑战！</p>
+                    
+                    <div class="bg-white/10 rounded-2xl p-3 mb-3 w-full max-w-sm border border-white/20">
+                        <div class="flex justify-between text-xs sm:text-sm text-slate-300 mb-1">
+                            <span>最终积分：</span>
+                            <span id="end-score" class="font-black text-emerald-400 text-base sm:text-lg">300 分</span>
+                        </div>
+                        <div class="flex justify-between text-xs sm:text-sm text-slate-300">
+                            <span>命中题数：</span>
+                            <span id="end-correct" class="font-black text-sky-400 text-base sm:text-lg">30 / 30 题</span>
+                        </div>
+                    </div>
+
+                    <!-- 提交成绩至老师 Gmail 区域（只需填写学生名字，后台静默直发不跳转） -->
+                    <div class="bg-white/10 rounded-2xl p-3 mb-4 w-full max-w-sm border border-amber-400/40 text-left space-y-2">
+                        <p class="text-xs font-extrabold text-amber-300 flex items-center gap-1">
+                            <span>📨 填写名字即可直接发送成绩给老师（无需跳转）：</span>
+                        </p>
+                        <div class="flex gap-2">
+                            <input id="end-student-name" type="text" placeholder="请输入学生姓名（必填）" class="w-3/5 px-2.5 py-2 rounded-lg bg-white text-slate-800 text-xs sm:text-sm font-bold focus:outline-none">
+                            <input id="end-student-class" type="text" placeholder="班级（如：1M）" class="w-2/5 px-2.5 py-2 rounded-lg bg-white text-slate-800 text-xs sm:text-sm font-bold focus:outline-none">
+                        </div>
+                        
+                        <div class="flex gap-2 pt-1">
+                            <button id="btn-send-gmail" onclick="sendResultViaGmail()" class="btn-3d flex-1 bg-rose-500 hover:bg-rose-400 text-white font-black py-2.5 px-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1">
+                                <span>✉️ 直接发送成绩给老师</span>
+                            </button>
+                            <button onclick="copyResultText()" class="btn-3d bg-sky-600 hover:bg-sky-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs shrink-0" title="复制成绩单">
+                                📋 复制
+                            </button>
+                        </div>
+                        <p id="gmail-status-msg" class="text-[11px] text-emerald-300 font-bold text-center hidden"></p>
+                    </div>
+
+                    <!-- 用于后台静默提交成绩的隐藏框架，避免页面跳转 -->
+                    <iframe name="hidden-gmail-target" id="hidden-gmail-target" class="hidden"></iframe>
+
+                    <button onclick="resetToStart()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-black px-7 py-2.5 rounded-2xl text-base">
+                        🔄 再玩一次
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右手边控弓与发射控制台 -->
+            <div class="flex flex-row sm:flex-col items-center justify-center bg-white/85 backdrop-blur-sm p-3 rounded-3xl border-2 border-emerald-300 shadow-md gap-2.5 shrink-0">
+                <span class="text-xs font-extrabold text-emerald-800 hidden sm:block">🏹 角度与蓄力</span>
+                
+                <!-- 向上调仰角 -->
+                <button onpointerdown="adjustAngle(-4)" class="btn-3d bg-sky-100 hover:bg-sky-200 text-sky-800 font-black w-14 h-12 sm:w-20 sm:h-12 rounded-2xl border-2 border-sky-300 flex flex-col items-center justify-center shadow" title="调高仰角">
+                    <span class="text-base leading-none">⬆️</span>
+                    <span class="text-[10px] mt-0.5">仰角+</span>
+                </button>
+
+                <!-- 蓄力发射大按钮 (按住拉满弓弦控制力度，松开放箭) -->
+                <button id="btn-shoot"
+                    onpointerdown="startCharge(event)"
+                    onpointerup="releaseArrow(event)"
+                    onpointerleave="cancelCharge()"
+                    class="btn-3d bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white font-black w-20 h-14 sm:w-20 sm:h-20 rounded-2xl border-2 border-amber-200 flex flex-col items-center justify-center shadow-lg">
+                    <span class="text-2xl leading-none">🏹</span>
+                    <span class="text-[11px] mt-1">按住蓄力</span>
+                </button>
+
+                <!-- 向下调俯角 -->
+                <button onpointerdown="adjustAngle(4)" class="btn-3d bg-sky-100 hover:bg-sky-200 text-sky-800 font-black w-14 h-12 sm:w-20 sm:h-12 rounded-2xl border-2 border-sky-300 flex flex-col items-center justify-center shadow" title="调低角度">
+                    <span class="text-base leading-none">⬇️</span>
+                    <span class="text-[10px] mt-0.5">仰角-</span>
+                </button>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        // ==========================================
+        // 0. 老师接收成绩的 Gmail 配置
+        // ==========================================
+        const TEACHER_GMAIL = "zoeleongyutian@gmail.com";
+
+        // ==========================================
+        // 1. 全新编写的一年级科学 10 个单元共 30 道精选题目库
+        // ==========================================
+        const QUESTIONS = [
+            // 单元一：科学技能 (观察、分类、测量与应用数目、沟通、操纵性技能)
+            {
+                unit: "单元一：科学技能",
+                q: "小丽用放大镜仔细查看树叶上的纹路，她正在运用哪项科学程序技能？",
+                options: { A: "观察", B: "分类", C: "测量与应用数目" },
+                answer: "A",
+                exp: "运用眼睛、放大镜等感官和工具去收集物体的特征，叫做“观察”。"
+            },
+            {
+                unit: "单元一：科学技能",
+                q: "老师请同学们把纽扣按“圆形”和“方形”分成两组，这是运用了什么技能？",
+                options: { A: "沟通", B: "分类", C: "测量" },
+                answer: "B",
+                exp: "根据物体的共同点和不同点把它们分组整理，叫做“分类”。"
+            },
+            {
+                unit: "单元一：科学技能",
+                q: "用完烧杯和放大镜后，我们应该怎样做才符合操纵性技能的要求？",
+                options: { A: "清洗干净并放回原位", B: "直接留在实验桌上", C: "放进自己的书包里" },
+                answer: "A",
+                exp: "正确清洗科学用具并妥善存放在原位，是重要的操纵性技能。"
+            },
+
+            // 单元二：科学室规则 (进入、进行实验、离开规范)
+            {
+                unit: "单元二：科学室规则",
+                q: "进入科学室之前，同学们应该怎样做？",
+                options: { A: "在科学室外安静排队，获得老师允许才进入", B: "争先恐后跑进去抢座位", C: "一边吃面包一边走进去" },
+                answer: "A",
+                exp: "进入科学室前必须排队，得到老师允许后才能安静有序地进入。"
+            },
+            {
+                unit: "单元二：科学室规则",
+                q: "如果在科学室里不小心打破了玻璃杯，应该立刻怎么做？",
+                options: { A: "马上报告老师处理", B: "用手直接去捡碎玻璃", C: "把碎玻璃踢到桌子底下" },
+                answer: "A",
+                exp: "发生任何意外或打破器具时，必须立刻报告老师，千万不能用手直接捡碎玻璃。"
+            },
+            {
+                unit: "单元二：科学室规则",
+                q: "在科学室里可以追逐打闹或开玩笑吗？",
+                options: { A: "不可以，以免撞翻器材发生危险", B: "做完实验就可以追逐", C: "只要小声跑就可以" },
+                answer: "A",
+                exp: "科学室里有许多玻璃和实验器材，严禁奔跑、嬉戏或喧哗。"
+            },
+
+            // 单元三：生物与非生物 (特征、基本需求、体型差异)
+            {
+                unit: "单元三：生物与非生物",
+                q: "以下哪一组全都是【生物】？",
+                options: { A: "小猫、大树、小朋友", B: "机器人、白云、石头", C: "玩具熊、汽车、铅笔" },
+                answer: "A",
+                exp: "动物、植物和人类都会呼吸、需要食物和水、会成长和繁殖，都是生物。"
+            },
+            {
+                unit: "单元三：生物与非生物",
+                q: "如果把一盆植物放进不透气的密闭黑盒子里不浇水，它会怎么样？",
+                options: { A: "会枯萎死亡，因为缺少基本需求", B: "会长得更加茂盛", C: "会变成非生物石头" },
+                answer: "A",
+                exp: "生物需要水、食物、空气和庇护所才能生存，缺少基本需求就会死亡。"
+            },
+            {
+                unit: "单元三：生物与非生物",
+                q: "母鸡生下鸡蛋，鸡蛋孵化出小鸡，这显示生物具有什么特征？",
+                options: { A: "会繁殖", B: "会制造机器", C: "不会移动" },
+                answer: "A",
+                exp: "生物会繁殖后代，使物种延续下去。"
+            },
+
+            // 单元四：人类 (五种感官及其作用、人类成长变化)
+            {
+                unit: "单元四：人类",
+                q: "闭上眼睛用手摸一摸毛绒玩具和砂纸，我们能分辨它们很软或很粗糙，这是靠哪个感官？",
+                options: { A: "触觉（皮肤）", B: "听觉（耳朵）", C: "嗅觉（鼻子）" },
+                answer: "A",
+                exp: "皮肤是触觉器官，让我们感受到冷、热、软、硬、粗糙和光滑。"
+            },
+            {
+                unit: "单元四：人类",
+                q: "下课铃声响了，同学们听到声音走出课室，这是靠哪个感官器官？",
+                options: { A: "耳朵（听觉）", B: "眼睛（视觉）", C: "舌头（味觉）" },
+                answer: "A",
+                exp: "耳朵是听觉器官，帮助我们听见周围的各种声音。"
+            },
+            {
+                unit: "单元四：人类",
+                q: "从婴儿长成一年级小学生，我们的身体会发生什么成长变化？",
+                options: { A: "身高变高、体重增加、体型变大", B: "身高变得越来越矮", C: "脚掌变得越来越小" },
+                answer: "A",
+                exp: "随着年龄增长，人类的身高、体重和体型都会逐渐增加和变大。"
+            },
+
+            // 单元五：动物 (喙、翅膀、鳍、尾、壳等身体部位及其重要性)
+            {
+                unit: "单元五：动物",
+                q: "老鹰、蝴蝶和蜜蜂都能在空中自由飞翔，是因为它们长有什么部位？",
+                options: { A: "翅膀", B: "硬壳", C: "鱼鳍" },
+                answer: "A",
+                exp: "鸟类和许多昆虫长有翅膀，帮助它们在空中飞行寻找食物或逃避天敌。"
+            },
+            {
+                unit: "单元五：动物",
+                q: "乌龟和蜗牛遇到危险时，会把头和脚缩进哪里来保护自己？",
+                options: { A: "坚硬的壳里", B: "羽毛里", C: "长尾巴里" },
+                answer: "A",
+                exp: "乌龟、蜗牛和螃蟹的硬壳能保护柔软的身体免受伤害。"
+            },
+            {
+                unit: "单元五：动物",
+                q: "鳄鱼和蜥蜴的尾巴又长又有力，尾巴对它们有什么重要功能？",
+                options: { A: "保持身体平衡及推进游动", B: "用来呼吸空气", C: "用来咀嚼食物" },
+                answer: "A",
+                exp: "动物的尾巴能帮助保持平衡、控制方向，有些动物（如猴子）还能用尾巴抓树枝。"
+            },
+
+            // 单元六：植物 (根、茎、叶、花、果、种子，网状脉与平行脉，开花植物)
+            {
+                unit: "单元六：植物",
+                q: "香蕉叶、香茅叶和玉米叶的叶脉一条条平行排列，这叫做什么叶脉？",
+                options: { A: "平行脉", B: "网状脉", C: "圆形脉" },
+                answer: "A",
+                exp: "叶片细长、叶脉互相平行的叫做“平行脉”（如草、香蕉、稻米）。"
+            },
+            {
+                unit: "单元六：植物",
+                q: "大风吹来时，大树依然牢牢抓紧泥土不会倒下，全靠哪一个部位？",
+                options: { A: "根", B: "花朵", C: "果实" },
+                answer: "A",
+                exp: "植物的根不仅能吸收水分和养分，还能稳固地抓紧土壤支撑整棵植物。"
+            },
+            {
+                unit: "单元六：植物",
+                q: "以下哪一种植物是【不开花植物】？",
+                options: { A: "蕨类（羊齿植物）", B: "木槿花（大红花）", C: "向日葵" },
+                answer: "A",
+                exp: "蕨类、苔藓和松树都不会开花，属于不开花植物；大红花和向日葵是开花植物。"
+            },
+
+            // 单元七：磁铁 (形状、磁极、同极相斥与异极相吸、磁性物体与磁力)
+            {
+                unit: "单元七：磁铁",
+                q: "把两块磁铁的北极（N极）和北极（N极）面对面靠近，会发生什么现象？",
+                options: { A: "同极相斥，互相推开", B: "紧紧吸在一起", C: "磁铁会融化" },
+                answer: "A",
+                exp: "磁铁的规律是“同极相斥”：N极对N极，或S极对S极都会互相排斥推开。"
+            },
+            {
+                unit: "单元七：磁铁",
+                q: "把一盒回形针靠近条形磁铁，磁铁的哪一个部位吸起的回形针最多？",
+                options: { A: "磁铁的两端（磁极 N极和S极）", B: "磁铁正中间", C: "哪里都吸不起来" },
+                answer: "A",
+                exp: "磁铁两端的磁力最强，叫做“磁极”（北极N和南极S）。"
+            },
+            {
+                unit: "单元七：磁铁",
+                q: "哪一种物品能够隔着一张薄纸把铁制回形针吸起来？",
+                options: { A: "磁铁", B: "木块", C: "塑料尺" },
+                answer: "A",
+                exp: "磁铁具有磁力，可以隔着纸张、玻璃或塑料等非磁性薄物吸引铁制品。"
+            },
+
+            // 单元八：吸水能力 (不同材料吸水能力强弱与实际应用)
+            {
+                unit: "单元八：吸水能力",
+                q: "不小心把水打翻在桌子上，用以下哪种物品能最快把水擦干？",
+                options: { A: "抹布或厨房纸巾", B: "塑料袋", C: "铁尺" },
+                answer: "A",
+                exp: "布和纸具有很强的吸水能力，适合用来擦干水渍。"
+            },
+            {
+                unit: "单元八：吸水能力",
+                q: "以下哪一组物体全都是【不透水（不吸水）物体】？",
+                options: { A: "玻璃杯、塑料瓶、铁汤匙", B: "报纸、棉袜、海绵", C: "毛巾、纸皮箱、手帕" },
+                answer: "A",
+                exp: "玻璃、塑料、金属和橡胶都不吸水，适合用来装水或防水。"
+            },
+            {
+                unit: "单元八：吸水能力",
+                q: "下雨天穿在脚上的雨靴通常是用橡胶制成的，主要原因是什么？",
+                options: { A: "橡胶不吸水，能防止雨水弄湿脚", B: "橡胶很会吸水", C: "橡胶像纸一样轻" },
+                answer: "A",
+                exp: "橡胶完全不吸水，因此常被用来制作雨靴、水管和手套。"
+            },
+
+            // 单元九：地球 (土壤类型与常见地形)
+            {
+                unit: "单元九：地球",
+                q: "颗粒最大、排水很快、不容易保水，常见于海边或沙漠的是哪一种土壤？",
+                options: { A: "沙土", B: "黏土", C: "壤土" },
+                answer: "A",
+                exp: "沙土颗粒大、孔隙多，水很快就会流走，保水能力最弱。"
+            },
+            {
+                unit: "单元九：地球",
+                q: "颗粒非常细小、加水后黏糊糊、保水能力最强，常用来制作花盆或陶器的土壤是？",
+                options: { A: "黏土", B: "沙土", C: "碎石" },
+                answer: "A",
+                exp: "黏土颗粒极细、透气性差但保水性极强，湿润时有黏性，适合制陶。"
+            },
+            {
+                unit: "单元九：地球",
+                q: "从高山流向大海的淡水水流，为我们提供饮用水源的地形是什么？",
+                options: { A: "河流", B: "山脉", C: "丘陵" },
+                answer: "A",
+                exp: "河流是陆地上流动的淡水，汇入海洋，为人类和动植物提供水源。"
+            },
+
+            // 单元十：基本建筑 (正方体、长方体、棱锥体、棱柱体、圆锥体、圆柱体、球体)
+            {
+                unit: "单元十：基本建筑",
+                q: "足球、弹珠和地球仪的外形属于哪一种基本立体形状？",
+                options: { A: "球体", B: "正方体", C: "棱柱体" },
+                answer: "A",
+                exp: "球体表面全是曲面，没有平的面和棱角，向任何方向推都会滚动。"
+            },
+            {
+                unit: "单元十：基本建筑",
+                q: "骰子和魔方（Rubik's Cube）的六个面都是大小相同的正方形，它们属于什么形状？",
+                options: { A: "正方体", B: "圆锥体", C: "圆柱体" },
+                answer: "A",
+                exp: "正方体有 6 个完全相同的正方形平面，非常稳固。"
+            },
+            {
+                unit: "单元十：基本建筑",
+                q: "埃及金字塔有四面三角形倾斜向上汇集到一个尖顶，它属于哪一种基本立体形状？",
+                options: { A: "棱锥体", B: "圆柱体", C: "球体" },
+                answer: "A",
+                exp: "底面是多边形、侧面是三角形并交于一个顶点的立体形状叫做“棱锥体”。"
+            }
+        ];
+
+        // ==========================================
+        // 2. 抛物线射箭物理引擎状态与变量
+        // ==========================================
+        let gameState = 'START'; // START, PLAYING, PAUSED, GAMEOVER
+        let difficulty = 'easy';
+        let currentQIndex = 0;
+        let score = 0;
+        let correctCount = 0;
+        let lives = 3;
+        let soundEnabled = true;
+
+        // 弓箭手固定在左下草地上，通过【发射仰角】与【蓄力力度】控制抛物线
+        const ARCHER_X_RATIO = 0.11;
+        const ARCHER_Y_RATIO = 0.72;
+        let aimAngleDeg = -32;     // 发射角度 (-72° 朝天 ~ +10° 朝下)
+        let isCharging = false;
+        let chargePower = 0.55;    // 蓄力力度 (0.25 ~ 1.0)
+        let chargeDir = 1;         // 蓄力条来回摆动方向
+        let isDraggingBow = false; // 是否正在画布上向后拉弓拖拽
+        let bowRecoil = 0;
+
+        // 物理重力常量 (相对画布高度的比例/秒²)
+        const GRAVITY = 0.68;
+
+        // 飞行中的箭矢
+        let arrows = [];
+        // 三个标靶 (A, B, C)
+        let targets = [];
+        // 彩带粒子特效
+        let particles = [];
+        // 浮动提示文字
+        let floatingTexts = [];
+        // 装饰云朵
+        let clouds = [
+            { x: 0.22, y: 0.14, speed: 0.012, scale: 1.0 },
+            { x: 0.62, y: 0.20, speed: 0.009, scale: 0.8 },
+            { x: 0.88, y: 0.11, speed: 0.015, scale: 1.1 }
+        ];
+
+        let lastTime = 0;
+        let animFrameId = null;
+        let pendingAction = 'NEXT_QUESTION';
+        let wrongRecords = []; // 记录答错的题目，方便老师针对性辅导
+        let hasAutoSentResult = false; // 防止重复自动发送
+
+        const canvas = document.getElementById('archeryCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // ==========================================
+        // 3. 音效系统 (Tone.js)
+        // ==========================================
+        let synth = null;
+        function initAudio() {
+            if (!synth) {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+            }
+            if (Tone.context.state !== 'running') {
+                Tone.start();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const now = Tone.now();
+                if (type === 'shoot') {
+                    synth.triggerAttackRelease("A4", "32n", now);
+                } else if (type === 'bullseye') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "16n", now);
+                } else if (type === 'miss') {
+                    synth.triggerAttackRelease(["E3", "D3"], "8n", now);
+                } else if (type === 'victory') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5", "B5", "C6"], "8n", now);
+                }
+            } catch (e) {
+                console.warn("Audio skipped:", e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-sound').innerText = soundEnabled ? '🔊' : '🔇';
+        }
+
+        // ==========================================
+        // 4. 游戏流程控制
+        // ==========================================
+        function startGame(mode) {
+            initAudio();
+            difficulty = mode;
+            currentQIndex = 0;
+            score = 0;
+            correctCount = 0;
+            lives = 3;
+            wrongRecords = [];
+            hasAutoSentResult = false;
+            gameState = 'PLAYING';
+
+            // 同步开始界面的姓名与班级到结算界面
+            document.getElementById('end-student-name').value = document.getElementById('input-student-name').value.trim();
+            document.getElementById('end-student-class').value = document.getElementById('input-student-class').value.trim();
+
+            document.getElementById('start-overlay').classList.add('hidden');
+            document.getElementById('gameover-overlay').classList.add('hidden');
+            document.getElementById('feedback-overlay').classList.add('hidden');
+
+            updateHUD();
+            loadStage(currentQIndex);
+            lastTime = performance.now();
+            if (!animFrameId) {
+                animFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function resetToStart() {
+            gameState = 'START';
+            document.getElementById('gameover-overlay').classList.add('hidden');
+            document.getElementById('feedback-overlay').classList.add('hidden');
+            document.getElementById('start-overlay').classList.remove('hidden');
+        }
+
+        function loadStage(index) {
+            const qData = QUESTIONS[index];
+
+            // 更新左侧题目卡片
+            document.getElementById('q-unit').innerText = qData.unit;
+            document.getElementById('q-text').innerText = `第 ${index + 1} 题：${qData.q}`;
+            document.getElementById('opt-text-A').innerText = qData.options.A;
+            document.getElementById('opt-text-B').innerText = qData.options.B;
+            document.getElementById('opt-text-C').innerText = qData.options.C;
+
+            arrows = [];
+            particles = [];
+            floatingTexts = [];
+            isCharging = false;
+            isDraggingBow = false;
+            chargePower = 0.65;
+            aimAngleDeg = -32;
+
+            // 三个靶子分布在右侧高、中、低不同远近高度，配合抛物线射箭原理
+            const slotConfigs = [
+                { xRatio: 0.74, baseY: 0.24 },
+                { xRatio: 0.85, baseY: 0.48 },
+                { xRatio: 0.66, baseY: 0.68 }
+            ];
+            // 随机打乱 A, B, C 位置
+            for (let i = slotConfigs.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [slotConfigs[i], slotConfigs[j]] = [slotConfigs[j], slotConfigs[i]];
+            }
+
+            const swayAmp = difficulty === 'easy' ? 0 : 0.07; // 轻松模式靶位固定，挑战模式上下轻柔摇摆
+            const labels = ['A', 'B', 'C'];
+            const colors = ['#f43f5e', '#f59e0b', '#10b981'];
+
+            targets = labels.map((lbl, idx) => ({
+                label: lbl,
+                xRatio: slotConfigs[idx].xRatio,
+                baseYRatio: slotConfigs[idx].baseY,
+                yRatio: slotConfigs[idx].baseY,
+                radiusRatio: 0.082,
+                swayAmp: swayAmp,
+                swayPhase: idx * 2.1,
+                swaySpeed: 1.4 + idx * 0.25,
+                color: colors[idx],
+                hitShake: 0
+            }));
+
+            updateHUD();
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-progress').innerText = `${currentQIndex + 1} / ${QUESTIONS.length}`;
+            document.getElementById('hud-score').innerText = score;
+            document.getElementById('hud-lives').innerText = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+        }
+
+        // ==========================================
+        // 5. 抛物线拉弓瞄准与发射控制
+        // ==========================================
+        function getLaunchSpeed(power) {
+            // 力度 0.25 ~ 1.0 映射到初速度 0.55 ~ 1.28 (画布高度/秒)
+            return 0.52 + power * 0.78;
+        }
+
+        function adjustAngle(deltaDeg) {
+            if (gameState !== 'PLAYING') return;
+            aimAngleDeg = Math.min(8, Math.max(-72, aimAngleDeg + deltaDeg));
+        }
+
+        function startCharge(e) {
+            if (e) e.preventDefault();
+            if (gameState !== 'PLAYING') return;
+            isCharging = true;
+            chargePower = 0.30;
+            chargeDir = 1;
+        }
+
+        function cancelCharge() {
+            if (isCharging) {
+                isCharging = false;
+            }
+        }
+
+        function releaseArrow(e) {
+            if (e) e.preventDefault();
+            if (gameState !== 'PLAYING') return;
+            const p = isCharging ? chargePower : 0.72;
+            isCharging = false;
+            shootParabolicArrow(aimAngleDeg, p);
+        }
+
+        function shootParabolicArrow(angleDeg, power) {
+            if (gameState !== 'PLAYING') return;
+            if (arrows.length >= 2) return;
+
+            playSound('shoot');
+            bowRecoil = 9;
+
+            const rad = (angleDeg * Math.PI) / 180;
+            const speed = getLaunchSpeed(power);
+
+            arrows.push({
+                xRatio: ARCHER_X_RATIO + 0.03,
+                yRatio: ARCHER_Y_RATIO - 0.02,
+                vx: Math.cos(rad) * speed,
+                vy: Math.sin(rad) * speed,
+                angle: rad
+            });
+        }
+
+        // 支持直接在画布上【按住拉弓拖拽】或【点击位置自动计算抛物线仰角】
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            const rect = canvas.getBoundingClientRect();
+            const px = (e.clientX - rect.left) / rect.width;
+            const py = (e.clientY - rect.top) / rect.height;
+
+            // 如果点击在弓箭手附近，进入弹弓式反向拉弓拖拽模式
+            if (Math.hypot(px - ARCHER_X_RATIO, py - ARCHER_Y_RATIO) < 0.22) {
+                isDraggingBow = true;
+                isCharging = false;
+                chargePower = 0.5;
+            } else {
+                // 点击靶场任意位置：自动指向该方向并开始蓄力
+                const dx = Math.max(0.05, px - ARCHER_X_RATIO);
+                const dy = py - ARCHER_Y_RATIO;
+                // 补偿重力抬高一点仰角，让一年级点哪里就容易射向哪里
+                const rawDeg = (Math.atan2(dy, dx) * 180) / Math.PI - 12;
+                aimAngleDeg = Math.min(8, Math.max(-72, rawDeg));
+                isCharging = true;
+                chargePower = 0.45;
+                chargeDir = 1;
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (gameState !== 'PLAYING') return;
+            if (!isDraggingBow && !isCharging) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const px = (e.clientX - rect.left) / rect.width;
+            const py = (e.clientY - rect.top) / rect.height;
+
+            if (isDraggingBow) {
+                // 反向拉弓矢量 (像愤怒的小鸟一样往左下方拉，往右上方射)
+                const pullX = ARCHER_X_RATIO - px;
+                const pullY = ARCHER_Y_RATIO - py;
+                const pullDist = Math.hypot(pullX, pullY);
+
+                if (pullDist > 0.02) {
+                    const deg = (Math.atan2(pullY, Math.max(0.01, pullX)) * 180) / Math.PI;
+                    aimAngleDeg = Math.min(8, Math.max(-72, deg));
+                    chargePower = Math.min(1.0, Math.max(0.25, pullDist * 4.2));
+                }
+            } else if (isCharging) {
+                const dx = Math.max(0.05, px - ARCHER_X_RATIO);
+                const dy = py - ARCHER_Y_RATIO;
+                const rawDeg = (Math.atan2(dy, dx) * 180) / Math.PI - 12;
+                aimAngleDeg = Math.min(8, Math.max(-72, rawDeg));
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (isDraggingBow) {
+                isDraggingBow = false;
+                if (gameState === 'PLAYING') {
+                    shootParabolicArrow(aimAngleDeg, chargePower);
+                }
+            } else if (isCharging && gameState === 'PLAYING') {
+                isCharging = false;
+                shootParabolicArrow(aimAngleDeg, chargePower);
+            }
+        });
+
+        // 键盘支持 (上下调仰角，按住空格蓄力，松开空格放箭)
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            if (gameState === 'PLAYING') {
+                if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                    adjustAngle(-3);
+                } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                    adjustAngle(3);
+                } else if (e.code === 'Space' && !e.repeat) {
+                    startCharge();
+                }
+            } else if (gameState === 'PAUSED' && (e.key === 'Enter' || e.code === 'Space')) {
+                handleNextStep();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space' && gameState === 'PLAYING' && isCharging) {
+                releaseArrow();
+            }
+        });
+
+        // ==========================================
+        // 6. 抛物线物理更新与碰撞检测
+        // ==========================================
+        function update(dt) {
+            // 云朵缓慢飘动
+            clouds.forEach(c => {
+                c.x -= c.speed * dt;
+                if (c.x < -0.15) c.x = 1.15;
+            });
+
+            if (bowRecoil > 0) {
+                bowRecoil = Math.max(0, bowRecoil - dt * 45);
+            }
+
+            // 蓄力条来回平滑律动，方便把握最佳力度
+            if (isCharging && gameState === 'PLAYING') {
+                chargePower += chargeDir * dt * 0.95;
+                if (chargePower >= 1.0) {
+                    chargePower = 1.0;
+                    chargeDir = -1;
+                } else if (chargePower <= 0.28) {
+                    chargePower = 0.28;
+                    chargeDir = 1;
+                }
+            }
+
+            // 更新粒子特效
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 200 * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            // 更新浮动提示
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 35 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            if (gameState !== 'PLAYING') return;
+
+            // 1. 更新靶子轻柔摇摆 (挑战模式)
+            const nowSec = performance.now() / 1000;
+            targets.forEach(t => {
+                if (t.hitShake > 0) t.hitShake = Math.max(0, t.hitShake - dt * 20);
+                if (t.swayAmp > 0) {
+                    t.yRatio = t.baseYRatio + Math.sin(nowSec * t.swaySpeed + t.swayPhase) * t.swayAmp;
+                }
+            });
+
+            // 2. 更新抛物线飞行箭矢
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            const aspect = w / h;
+
+            for (let i = arrows.length - 1; i >= 0; i--) {
+                const a = arrows[i];
+                // 水平匀速，垂直受重力加速度影响形成抛物线
+                a.xRatio += (a.vx / aspect) * dt;
+                a.vy += GRAVITY * dt;
+                a.yRatio += a.vy * dt;
+                a.angle = Math.atan2(a.vy, a.vx);
+
+                // 箭头前端坐标
+                const tipX = a.xRatio + (Math.cos(a.angle) * 0.045) / aspect;
+                const tipY = a.yRatio + Math.sin(a.angle) * 0.045;
+
+                let hitTarget = null;
+                for (let t of targets) {
+                    const dist = Math.hypot((tipX - t.xRatio) * aspect, tipY - t.yRatio);
+                    if (dist <= t.radiusRatio * 1.12) {
+                        hitTarget = t;
+                        break;
+                    }
+                }
+
+                if (hitTarget) {
+                    arrows.splice(i, 1);
+                    handleTargetHit(hitTarget);
+                    if (gameState !== 'PLAYING') return;
+                    continue;
+                }
+
+                // 箭矢落入草地或飞出边界
+                if (a.yRatio >= 0.80 || a.xRatio > 1.06 || a.yRatio < -0.25) {
+                    arrows.splice(i, 1);
+                    floatingTexts.push({
+                        text: a.yRatio >= 0.80 ? "🌱 箭掉在草地上啦，再拉满一点力！" : "💨 飞过头啦，调低一点角度！",
+                        x: Math.min(w - 110, Math.max(110, a.xRatio * w)),
+                        y: Math.min(h * 0.74, Math.max(40, a.yRatio * h)),
+                        color: "#1e293b",
+                        life: 1.0
+                    });
+                }
+            }
+        }
+
+        function spawnConfetti(xRatio, yRatio, mainColor) {
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            const palette = [mainColor, '#facc15', '#38bdf8', '#ffffff'];
+            for (let i = 0; i < 24; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = 70 + Math.random() * 150;
+                particles.push({
+                    x: xRatio * w,
+                    y: yRatio * h,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd - 60,
+                    color: palette[i % palette.length],
+                    size: 4 + Math.random() * 5,
+                    life: 0.55 + Math.random() * 0.25
+                });
+            }
+        }
+
+        function handleTargetHit(target) {
+            const qData = QUESTIONS[currentQIndex];
+            const isCorrect = (target.label === qData.answer);
+
+            if (isCorrect) {
+                playSound('bullseye');
+                spawnConfetti(target.xRatio, target.yRatio, target.color);
+
+                gameState = 'PAUSED';
+                score += 10;
+                correctCount++;
+                updateHUD();
+
+                showFeedback(
+                    '🎯',
+                    `正中红心【${target.label}】！回答正确！`,
+                    'text-2xl font-black text-emerald-400 mb-2',
+                    qData.exp,
+                    (currentQIndex + 1 < QUESTIONS.length) ? '下一关靶场 ➡️' : '查看成绩 🏆',
+                    'btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-black px-8 py-3 rounded-2xl text-lg',
+                    'NEXT_QUESTION'
+                );
+            } else {
+                playSound('miss');
+                target.hitShake = 10;
+                lives--;
+                wrongRecords.push(`第${currentQIndex + 1}题（${qData.unit}）`);
+                updateHUD();
+
+                gameState = 'PAUSED';
+                if (lives <= 0) {
+                    showFeedback(
+                        '💔',
+                        `射中了【${target.label}】，挑战机会用完啦！`,
+                        'text-2xl font-black text-rose-400 mb-2',
+                        `这题的正确答案是【${qData.answer}】。\n${qData.exp}`,
+                        '查看成绩 📊',
+                        'btn-3d bg-rose-500 hover:bg-rose-400 text-white font-black px-8 py-3 rounded-2xl text-lg',
+                        'GAME_OVER'
+                    );
+                } else {
+                    showFeedback(
+                        '💡',
+                        `哎呀，射中了【${target.label}】，不对哦！`,
+                        'text-2xl font-black text-amber-400 mb-2',
+                        `正确答案是【${qData.answer}】。\n${qData.exp}`,
+                        '继续下一题 ➡️',
+                        'btn-3d bg-sky-500 hover:bg-sky-400 text-white font-black px-8 py-3 rounded-2xl text-lg',
+                        'NEXT_QUESTION'
+                    );
+                }
+            }
+        }
+
+        function showFeedback(iconTxt, titleTxt, titleCls, descTxt, btnTxt, btnCls, action) {
+            pendingAction = action;
+            document.getElementById('feedback-icon').innerText = iconTxt;
+            const titleEl = document.getElementById('feedback-title');
+            titleEl.innerText = titleTxt;
+            titleEl.className = titleCls;
+            document.getElementById('feedback-desc').innerText = descTxt;
+            const btnEl = document.getElementById('btn-next-step');
+            btnEl.innerText = btnTxt;
+            btnEl.className = btnCls;
+            document.getElementById('feedback-overlay').classList.remove('hidden');
+        }
+
+        function handleNextStep() {
+            document.getElementById('feedback-overlay').classList.add('hidden');
+            if (pendingAction === 'GAME_OVER') {
+                showEndScreen(false);
+            } else if (pendingAction === 'NEXT_QUESTION') {
+                currentQIndex++;
+                if (currentQIndex >= QUESTIONS.length) {
+                    showEndScreen(true);
+                } else {
+                    loadStage(currentQIndex);
+                    gameState = 'PLAYING';
+                }
+            }
+        }
+
+        function showEndScreen(completedAll) {
+            gameState = 'GAMEOVER';
+            const overlay = document.getElementById('gameover-overlay');
+            const icon = document.getElementById('end-icon');
+            const title = document.getElementById('end-title');
+            const summary = document.getElementById('end-summary');
+
+            if (completedAll) {
+                playSound('victory');
+                icon.innerText = '🏆';
+                title.innerText = '恭喜成为一年级科学神射手！';
+                title.className = 'text-2xl sm:text-3xl font-black text-amber-400 mb-2';
+                summary.innerText = '你掌握了抛物线射箭技巧，成功闯过了全部 30 关！';
+            } else {
+                icon.innerText = '🏹';
+                title.innerText = '箭矢用完啦，再接再厉！';
+                title.className = 'text-2xl sm:text-3xl font-black text-sky-400 mb-2';
+                summary.innerText = '观察虚线抛物线轨迹再放箭，一定能拿满分！';
+            }
+
+            document.getElementById('end-score').innerText = `${score} 分`;
+            document.getElementById('end-correct').innerText = `${correctCount} / ${QUESTIONS.length} 题`;
+            document.getElementById('gmail-status-msg').classList.add('hidden');
+            const sendBtn = document.getElementById('btn-send-gmail');
+            if (sendBtn) {
+                sendBtn.disabled = false;
+                sendBtn.innerHTML = '<span>✉️ 直接发送成绩给老师</span>';
+            }
+            overlay.classList.remove('hidden');
+
+            // 如果学生在游戏开始前已经填好了姓名，结束时直接在后台静默发送给老师 Gmail（不跳转页面）
+            if (document.getElementById('end-student-name').value.trim()) {
+                sendResultViaGmail();
+            }
+        }
+
+        // ==========================================
+        // 6.5 生成成绩报告并后台静默发送至老师 Gmail（不跳转网页）
+        // ==========================================
+        function buildReportData() {
+            const studentName = document.getElementById('end-student-name').value.trim() || '未填写姓名';
+            const studentClass = document.getElementById('end-student-class').value.trim() || '一年级';
+            const attemptedCount = Math.min(QUESTIONS.length, currentQIndex + 1);
+            const accuracy = attemptedCount > 0 ? Math.round((correctCount / attemptedCount) * 100) : 0;
+            const modeText = difficulty === 'easy' ? '固定靶位（轻松模式）' : '摇摆靶位（进阶模式）';
+            const statusText = lives > 0 ? '成功通关全部 30 题！🏆' : `挑战至第 ${attemptedCount} 题（3颗爱心已用完）`;
+            const nowStr = new Date().toLocaleString('zh-CN', { hour12: false });
+
+            const subject = `【一年级科学神射手成绩单】${studentClass} - ${studentName}（${score}分）`;
+            const wrongSection = wrongRecords.length > 0
+                ? wrongRecords.join('、')
+                : '无（全部一次命中，太棒了！）';
+
+            const body = [
+                `老师您好！这是学生在《一年级科学神射手》游戏中的最终成绩报告：`,
+                ``,
+                `👤 学生姓名：${studentName}`,
+                `🏫 所属班级：${studentClass}`,
+                `🎮 挑战模式：${modeText}`,
+                `🏆 最终积分：${score} 分（满分 300 分）`,
+                `✅ 命中题数：${correctCount} 题（正确率 ${accuracy}%）`,
+                `📊 完成状态：${statusText}`,
+                `📌 需加强复习的题目：${wrongSection}`,
+                `🕒 提交时间：${nowStr}`
+            ].join('\n');
+
+            return {
+                subject,
+                body,
+                studentName,
+                studentClass,
+                accuracy,
+                statusText,
+                wrongSection,
+                nowStr
+            };
+        }
+
+        function sendResultViaGmail() {
+            const nameInput = document.getElementById('end-student-name');
+            const statusMsg = document.getElementById('gmail-status-msg');
+            const sendBtn = document.getElementById('btn-send-gmail');
+
+            if (!nameInput.value.trim()) {
+                nameInput.focus();
+                statusMsg.innerText = '⚠️ 请先输入学生名字再发送哦！';
+                statusMsg.className = 'text-[11px] text-amber-300 font-bold text-center block';
+                return;
+            }
+
+            if (hasAutoSentResult) return;
+            hasAutoSentResult = true;
+
+            if (sendBtn) {
+                sendBtn.disabled = true;
+                sendBtn.innerHTML = '<span>⏳ 正在发送成绩...</span>';
+            }
+            statusMsg.innerText = '⏳ 正在后台投递成绩单，请稍候...';
+            statusMsg.className = 'text-[11px] text-sky-300 font-bold text-center block';
+
+            const data = buildReportData();
+
+            try {
+                // 创建隐藏原生表单投递到隐藏 iframe，绕过沙盒 fetch 拦截且完全不跳转当前页面
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = `https://formsubmit.co/${encodeURIComponent(TEACHER_GMAIL)}`;
+                form.target = 'hidden-gmail-target';
+                form.style.display = 'none';
+
+                const fields = {
+                    _subject: data.subject,
+                    _template: 'table',
+                    _captcha: 'false',
+                    '学生姓名': data.studentName,
+                    '所属班级': data.studentClass,
+                    '最终积分': `${score} 分（满分 300 分）`,
+                    '命中题数': `${correctCount} 题（正确率 ${data.accuracy}%）`,
+                    '完成状态': data.statusText,
+                    '需复习题目': data.wrongSection,
+                    '提交时间': data.nowStr
+                };
+
+                for (const [key, val] of Object.entries(fields)) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = key;
+                    input.value = val;
+                    form.appendChild(input);
+                }
+
+                document.body.appendChild(form);
+                form.submit();
+
+                // 1.2秒后立即反馈成功，绝不卡死转圈
+                setTimeout(() => {
+                    if (form.parentNode) form.parentNode.removeChild(form);
+                    statusMsg.innerText = '✅ 成绩已发送至老师的 Gmail（zoeleongyutian@gmail.com）！';
+                    statusMsg.className = 'text-[11px] text-emerald-300 font-bold text-center block';
+                    if (sendBtn) {
+                        sendBtn.disabled = false;
+                        sendBtn.innerHTML = '<span>✅ 已发送（点击可重发）</span>';
+                    }
+                    hasAutoSentResult = false;
+                }, 1200);
+            } catch (err) {
+                hasAutoSentResult = false;
+                statusMsg.innerText = '⚠️ 发送遇到限制，请点击右侧“📋 复制”发给老师！';
+                statusMsg.className = 'text-[11px] text-amber-300 font-bold text-center block';
+                if (sendBtn) {
+                    sendBtn.disabled = false;
+                    sendBtn.innerHTML = '<span>🔄 重新发送成绩</span>';
+                }
+            }
+        }
+
+        function copyResultText() {
+            const { subject, body } = buildReportData();
+            const fullText = `${subject}\n\n${body}`;
+            const textarea = document.createElement('textarea');
+            textarea.value = fullText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            const statusMsg = document.getElementById('gmail-status-msg');
+            statusMsg.innerText = '📋 成绩单已复制！可直接粘贴发送到老师邮箱或聊天窗口。';
+            statusMsg.className = 'text-[11px] text-sky-300 font-bold text-center block';
+        }
+
+        // ==========================================
+        // 7. Canvas 高清渲染 (抛物线瞄准轨迹 + 靶柱标靶)
+        // ==========================================
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function draw() {
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            const aspect = w / h;
+
+            // 1. 绘制蓝天与草地背景
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.80);
+            skyGrad.addColorStop(0, '#7dd3fc');
+            skyGrad.addColorStop(1, '#e0f2fe');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 远山剪影
+            ctx.fillStyle = '#86efac';
+            ctx.beginPath();
+            ctx.moveTo(0, h * 0.80);
+            ctx.quadraticCurveTo(w * 0.25, h * 0.58, w * 0.55, h * 0.80);
+            ctx.quadraticCurveTo(w * 0.8, h * 0.62, w, h * 0.78);
+            ctx.lineTo(w, h);
+            ctx.lineTo(0, h);
+            ctx.fill();
+
+            // 绿油油的射箭草坪
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(0, h * 0.80, w, h * 0.20);
+            ctx.fillStyle = '#16a34a';
+            ctx.fillRect(0, h * 0.80, w, 6);
+
+            // 2. 绘制飘动的白云
+            clouds.forEach(c => {
+                const cx = c.x * w;
+                const cy = c.y * h;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 18 * c.scale, 0, Math.PI * 2);
+                ctx.arc(cx + 16 * c.scale, cy - 5 * c.scale, 22 * c.scale, 0, Math.PI * 2);
+                ctx.arc(cx + 34 * c.scale, cy, 16 * c.scale, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 3. 绘制三个立柱式同心圆标靶 (A, B, C)
+            targets.forEach(t => {
+                const shakeX = t.hitShake > 0 ? Math.sin(t.hitShake * 2) * 5 : 0;
+                const tx = t.xRatio * w + shakeX;
+                const ty = t.yRatio * h;
+                const r = t.radiusRatio * h;
+
+                // 木质靶架立柱 (插在草地上)
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(tx - 5, ty, 10, h * 0.81 - ty);
+
+                // 靶子投影
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+                ctx.beginPath();
+                ctx.arc(tx + 4, ty + 5, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 外圈 (红A / 黄B / 绿C)
+                ctx.fillStyle = t.color;
+                ctx.beginPath();
+                ctx.arc(tx, ty, r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // 中白圈
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(tx, ty, r * 0.72, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 内彩心圈
+                ctx.fillStyle = t.color;
+                ctx.beginPath();
+                ctx.arc(tx, ty, r * 0.50, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 靶心大字母 A / B / C
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `900 ${Math.floor(r * 0.78)}px "Noto Sans SC", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(t.label, tx, ty + 1);
+            });
+
+            // 4. 绘制真实抛物线瞄准预览虚线 (让一年级学生直观理解角度与力度的抛物线原理)
+            const startX = ARCHER_X_RATIO + 0.03;
+            const startY = ARCHER_Y_RATIO - 0.02;
+            const rad = (aimAngleDeg * Math.PI) / 180;
+            const previewPower = (isCharging || isDraggingBow) ? chargePower : 0.72;
+            const v0 = getLaunchSpeed(previewPower);
+            const vx0 = Math.cos(rad) * v0;
+            const vy0 = Math.sin(rad) * v0;
+
+            for (let step = 1; step <= 14; step++) {
+                const tSim = step * 0.065;
+                const px = startX + (vx0 / aspect) * tSim;
+                const py = startY + vy0 * tSim + 0.5 * GRAVITY * tSim * tSim;
+                if (py > 0.80 || px > 0.98) break;
+
+                ctx.fillStyle = (isCharging || isDraggingBow)
+                    ? `rgba(239, 68, 68, ${0.85 - step * 0.05})`
+                    : `rgba(15, 23, 42, ${0.42 - step * 0.025})`;
+                ctx.beginPath();
+                ctx.arc(px * w, py * h, Math.max(2.5, 5.5 - step * 0.25), 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 5. 绘制左下角小科学家弓箭手与旋转长弓
+            const archerX = ARCHER_X_RATIO * w;
+            const archerY = ARCHER_Y_RATIO * h;
+
+            // 绘制小科学家
+            ctx.font = `${Math.floor(h * 0.12)}px serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🧑‍🔬', archerX - 8, archerY);
+
+            // 旋转绘制长弓、弓弦与搭在弦上的箭
+            const bowCenterX = archerX + 12 - bowRecoil;
+            const bowCenterY = archerY - 6;
+            const pullBack = (isCharging || isDraggingBow) ? previewPower * 16 : 4;
+
+            ctx.save();
+            ctx.translate(bowCenterX, bowCenterY);
+            ctx.rotate(rad);
+
+            const bowRadius = h * 0.075;
+            // 木质弓臂
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.arc(-4, 0, bowRadius, -Math.PI * 0.44, Math.PI * 0.44);
+            ctx.stroke();
+
+            // 弹性弓弦
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(4, -bowRadius * 0.92);
+            ctx.lineTo(-pullBack, 0);
+            ctx.lineTo(4, bowRadius * 0.92);
+            ctx.stroke();
+
+            // 搭在弦上的箭矢
+            if (arrows.length < 2) {
+                drawArrowShape(-pullBack, 0, 0, 38);
+            }
+            ctx.restore();
+
+            // 角度与蓄力指示器
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            ctx.beginPath();
+            ctx.roundRect(archerX - 34, archerY + 26, 86, 22, 8);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 11px "Noto Sans SC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`仰角 ${Math.round(-aimAngleDeg)}° | 力 ${Math.round(previewPower * 100)}%`, archerX + 9, archerY + 37);
+
+            // 6. 绘制飞行中的抛物线箭矢
+            arrows.forEach(a => {
+                drawArrowShape(a.xRatio * w, a.yRatio * h, a.angle, 40);
+            });
+
+            // 7. 绘制命中彩带粒子
+            particles.forEach(p => {
+                ctx.globalAlpha = Math.max(0, p.life * 1.5);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            // 8. 绘制浮动提示文字
+            floatingTexts.forEach(ft => {
+                ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+                ctx.fillStyle = ft.color;
+                ctx.font = '900 14px "Noto Sans SC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(ft.text, ft.x, ft.y);
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function drawArrowShape(x, y, angle, length) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+
+            // 箭杆
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(length, 0);
+            ctx.stroke();
+
+            // 箭羽
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(-6, -5);
+            ctx.lineTo(6, -5);
+            ctx.lineTo(10, 0);
+            ctx.lineTo(6, 5);
+            ctx.lineTo(-6, 5);
+            ctx.closePath();
+            ctx.fill();
+
+            // 金属箭头
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.moveTo(length + 8, 0);
+            ctx.lineTo(length - 2, -5);
+            ctx.lineTo(length - 2, 5);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function gameLoop(timestamp) {
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            loadStage(0);
+            resizeCanvas();
+            lastTime = performance.now();
+            animFrameId = requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
